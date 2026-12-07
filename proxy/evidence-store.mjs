@@ -25,6 +25,7 @@ import { promptInfo } from './prompt-traces.mjs';
 import { TOOL_RESULT_KINDS, toolResultFacts } from './tool-metadata.mjs';
 import { reportedOutcome, observedOutcome, combineOutcomes, payloadToText, extractFilePaths, pathsFromText, commandTextOf, clipText, runSearch, topFailureSignatures } from './search.mjs';
 import { failureSignature } from './failure-signature.mjs';
+import { setEvalLabel, clearHumanEvalLabel, evalLabelsForExchanges } from './eval-labels.mjs';
 import { callCategory } from './call-category.mjs';
 import { createRedactor } from './redact.mjs';
 
@@ -985,6 +986,11 @@ export function openEvidenceStore(file, { readOnly = false, redaction = {} } = {
         .run(key, callId ?? null, model ?? null, Date.now(), JSON.stringify(value));
     },
 
+    /** Eval labels on steps (proxy/eval-labels.mjs, schema/eval_labels.sql). */
+    setEvalLabel(value) { return setEvalLabel(db, value); },
+    clearHumanEvalLabel(step) { return clearHumanEvalLabel(db, step); },
+    evalLabelsForExchanges(exchangeIds) { return evalLabelsForExchanges(db, exchangeIds); },
+
     /** Splunk-style search over the derived index (proxy/search.mjs). */
     search(options) { return runSearch(db, options); },
     failureSignatures(options) { return topFailureSignatures(db, options); },
@@ -1060,6 +1066,7 @@ export function openEvidenceStore(file, { readOnly = false, redaction = {} } = {
            ) AND call_id NOT IN (
              SELECT external_call_id FROM agent_tool_calls WHERE exchange_id NOT IN (${exchanges}) AND external_call_id IS NOT NULL
            )`,
+          `DELETE FROM eval_labels WHERE exchange_id IN (${exchanges})`,
           `DELETE FROM agent_context_items WHERE exchange_id IN (${exchanges})`,
           `DELETE FROM agent_tool_calls WHERE exchange_id IN (${exchanges})`,
           `DELETE FROM exchange_summaries WHERE exchange_id IN (${exchanges})`,

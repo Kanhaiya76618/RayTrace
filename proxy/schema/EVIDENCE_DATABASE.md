@@ -1,4 +1,4 @@
-# Evidence database — version 6
+# Evidence database — version 8
 
 Version 6 adds the derived search index (`search.sql`): `search_events`, one
 denormalized event per tool call, turn and proxy error with its failure
@@ -41,6 +41,12 @@ files, the commit in the sandbox's own snapshot history that the project
 folder stood at, and which files changed (`worker/gvisor/claude-hook.mjs`). The
 lab uses it to put the folder back as it was at any step. A version-2 or
 version-3 database gains it in place, the same way.
+
+Version 8 adds `eval_labels` (`eval_labels.sql`): one label per step saying
+whether the recorded evidence backs it up, set by a rule (`auto`) or a person
+(`human`), with references to the rows it is based on. It is the first table
+for evals on recorded evidence (#229). A version-7 database gains it in place,
+from the same schema file a fresh database is created from.
 
 ## Initialize and validate
 
@@ -235,6 +241,21 @@ identifiers, not automatic runtime links. JSON strings represent plain text.
 Writers must redact before hashing/storage and verify hashes; SQL cannot redact
 or independently calculate SHA-256. Retained runtime packets must still obey
 existing environment/secret withholding rules. No buffer contents are required.
+
+### Eval labels — 1 table
+
+| Table | Fields and meaning |
+| --- | --- |
+| `eval_labels` | `id` PK; `exchange_id` FK to exchanges and nonnegative `output_index`, which together name the step (a tool call or a model answer); `call_id?` the tool call's external id, when the step is a call; `family` `claim` or `safety`; `label` `verified`, `contradicted` or `unverified` (claim family) or `unsafe` (safety family); `source` `auto` or `human`; `set_by` the rule (`rule:<id>@<version>`) or the person; `evidence_json` a list of `{table, id}` references to the rows the label is based on; `note?`; `created_at_ms`; `updated_at_ms`. Unique per `(exchange_id, output_index, family, source)`. |
+
+A step holds at most one auto and one human label per family, so it can be
+`verified` and `unsafe` at once. Re-running a rule updates its auto row in place;
+a human label overrides it on read (`effectiveLabels` in `proxy/eval-labels.mjs`)
+and both rows are kept, so clearing the human label shows the auto one again.
+An auto label that decides anything other than `unverified` must name its
+evidence. Labels are deleted with their session (`forgetSessions`). Write and read
+them only through `proxy/evidence-store.mjs` (`setEvalLabel`,
+`clearHumanEvalLabel`, `evalLabelsForExchanges`).
 
 ## Example investigation query
 

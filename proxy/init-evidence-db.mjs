@@ -4,7 +4,7 @@ import { readFileSync, realpathSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 // Forward steps for databases created by an older schema, keyed by the
 // version they upgrade FROM. Each must reproduce the schema files exactly:
 // the structure check below still runs afterwards, so a step that drifts from
@@ -40,11 +40,13 @@ CREATE INDEX workspace_snapshots_call ON workspace_snapshots(call_id);`,
   // Version 6 adds the derived search index. Read from the schema file
   // itself so the step cannot drift from what a fresh database gets.
   5: readFileSync(new URL('./schema/search.sql', import.meta.url), 'utf8'),
+  // Version 8 adds eval labels, read from the schema file like steps 5 and 6.
+  7: readFileSync(new URL('./schema/eval_labels.sql', import.meta.url), 'utf8'),
 };
 /** The version from which a database holds catalog version 2. */
 const CATALOG_SINCE = 5;
 export const CATALOG_VERSION_ID = 'syscall-catalog-v2';
-const modules = ['agent_intent.sql', 'runtime_evidence.sql', 'classification.sql', 'file_context.sql', 'shared_storage.sql', 'auxiliary.sql', 'search.sql', 'capture_health.sql'];
+const modules = ['agent_intent.sql', 'runtime_evidence.sql', 'classification.sql', 'file_context.sql', 'shared_storage.sql', 'auxiliary.sql', 'search.sql', 'capture_health.sql', 'eval_labels.sql'];
 const fileLabels = [
   ['source_code', 'Source code', 'Program source files.'],
   ['configuration', 'Configuration', 'Configuration for applications or tools.'],
